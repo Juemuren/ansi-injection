@@ -8,13 +8,13 @@ import sys
 from pathlib import Path
 
 ESC = "\x1b"
-RESET = f"{ESC}[0m"  # default colours and attributes
-CONCEAL = f"{ESC}[8m"  # hide every character printed from now on
-HIDE_CURSOR = f"{ESC}[?25l"  # don't let the cursor follow the scrolling source
-SHOW_CURSOR = f"{ESC}[?25h"  # bring it back when the art is painted
-ALT_ON = f"{ESC}[?1049h"  # switch to the alternate screen, saving the cursor
-ALT_OFF = f"{ESC}[?1049l"  # switch back, restoring the screen and the cursor
-CLEAR_LINE = f"{ESC}[1G{ESC}[K"  # move to the first column, then erase to the end of line
+RESET = f"{ESC}[0m"  # reset graphic rendition
+CONCEAL = f"{ESC}[8m"  # conceal subsequent text
+HIDE_CURSOR = f"{ESC}[?25l"  # hide the cursor
+SHOW_CURSOR = f"{ESC}[?25h"  # show the cursor
+ALT_ON = f"{ESC}[?1049h"  # save cursor and enter alternate screen
+ALT_OFF = f"{ESC}[?1049l"  # leave alternate screen and restore cursor
+CLEAR_LINE = f"{ESC}[1G{ESC}[K"  # move to first column and erase line
 
 # 30-37: ANSI foreground colours
 COLOR_NAMES = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
@@ -132,20 +132,15 @@ def forge(art: str, source: bytes, color: str, comment: str) -> bytes:
         return source
 
     bom = codecs.BOM_UTF8 if source.startswith(codecs.BOM_UTF8) else b""
-    body = source[len(bom) :]
-    newline = b"\r\n" if b"\r\n" in body else b"\n"
-    if body and not body.endswith((b"\n", b"\r")):
-        body += newline
+    body = source.removeprefix(bom)
+    eol = b"\r\n" if b"\r\n" in body else b"\n"
 
-    # Anything printed before the escape stays on screen, so it comes first.
-    return (
-        bom
-        + enter_line(comment).encode()
-        + newline
-        + body
-        + newline.join(line.encode() for line in exit_lines(comment, rows))
-        + newline
-    )
+    if body and not body.endswith((b"\n", b"\r")):
+        body += eol
+
+    header = enter_line(comment).encode() + eol
+    footer = eol.join(line.encode() for line in exit_lines(comment, rows)) + eol
+    return bom + header + body + footer
 
 
 def main(argv: list[str] | None = None) -> None:
